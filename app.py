@@ -432,7 +432,7 @@ def attendance_teacher():
                     " FROM students s LEFT JOIN attendance a ON a.student_id = s.id"
                     " GROUP BY s.id ORDER BY s.name")
     summary["Absent"] = summary["Days"] - summary["Present"]
-    summary["Attendance %"] = (summary["Present"] / summary["Days"].replace(0, pd.NA) * 100
+    summary["Attendance %"] = (summary["Present"] / summary["Days"].where(summary["Days"] > 0) * 100
                                ).round(1).fillna(0)
     show_table("Attendance Summary", summary, "att_sum")
 
