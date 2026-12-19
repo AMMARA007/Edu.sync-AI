@@ -1,0 +1,14 @@
+{
+  "ali": {
+    "name": "Ali Khan",
+    "password_hash": "9b80ff0c35c94af81b9a1e54ff60de6f590942de0a7edd13cf50198a70fa8dff"
+  },
+  "sana": {
+    "name": "Sana Tariq",
+    "password_hash": "93865ae12e12e26068dd6bbef5acb515cc5b2251f875219b29c6723ddcd8fd77"
+  },
+  "hamza": {
+    "name": "Hamza Raza",
+    "password_hash": "3b523629b1df3b55f028ea841e3975263e792bc626c4d5f18636e60a22030c5b"
+  }
+}
