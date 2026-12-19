@@ -14,6 +14,7 @@ import sqlite3
 import uuid
 from collections import defaultdict
 from datetime import date, datetime, timedelta
+from html import escape
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -43,6 +44,7 @@ SOON_DAYS = 2      # "due soon" = due within this many days (about 48 hours)
 CLUSTER_DAYS = 2   # the clash detector looks at windows of this many calendar days
 CLUSTER_MIN = 3    # ... and warns when this many deadlines fall inside one window
 TIMEZONE = "Asia/Riyadh"  # used for "today"; change it to your own time zone
+ACCENT = "#2563eb"        # main colour (also set primaryColor in .streamlit/config.toml)
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -233,26 +235,69 @@ def show_table(title, df, key, display=True):
 # ----------------------------------------------------------------------------
 CSS = """
 <style>
-.block-container {padding-top: 1.5rem; max-width: 1150px;}
-.hero {background: linear-gradient(120deg, #1e3a8a 0%, #3b82f6 100%);
-       color: white; padding: 1.6rem 1.8rem; border-radius: 16px; margin-bottom: 1.2rem;}
-.hero h1 {color: white; margin: 0; font-size: 2rem;}
-.hero p {margin: .3rem 0 0; opacity: .9;}
-.role-card {border: 1px solid rgba(128,128,128,.25); border-radius: 16px;
-            padding: 1.4rem; text-align: center; height: 100%;}
-.role-card h3 {margin: .2rem 0;}
-.role-card .icon {font-size: 3rem;}
-div[data-testid="stMetric"] {background: rgba(59,130,246,.08);
-            border-radius: 12px; padding: .8rem 1rem;}
-div.stButton > button {border-radius: 10px;}
-@media (max-width: 640px) {.hero h1 {font-size: 1.5rem;}}
+:root {--accent: __ACCENT__; --line: rgba(128,128,128,.25); --soft: rgba(37,99,235,.10);}
+.block-container {padding-top: 2.2rem; padding-bottom: 4rem; max-width: 1080px;}
+header[data-testid="stHeader"] {background: transparent;}
+footer {visibility: hidden;}
+h1, h2, h3, h4 {letter-spacing: -0.01em;}
+
+/* page header */
+.page-head {margin: 0 0 1.4rem;}
+.page-head .brand {font-size: .78rem; font-weight: 600; letter-spacing: .09em;
+                   text-transform: uppercase; color: var(--accent);}
+.page-head h1 {margin: .1rem 0 0; padding: 0; font-size: 1.9rem; font-weight: 700;}
+.page-head p {margin: .35rem 0 0; opacity: .65;}
+
+/* landing cards */
+.role-card {border: 1px solid var(--line); border-radius: 14px; padding: 1.25rem 1.2rem 1rem;
+            margin-bottom: .6rem; min-height: 12rem; transition: box-shadow .15s, border-color .15s;}
+.role-card:hover {border-color: var(--accent); box-shadow: 0 6px 18px rgba(37,99,235,.10);}
+.role-card .icon {font-size: 1.5rem; width: 2.8rem; height: 2.8rem; line-height: 2.8rem;
+                  text-align: center; border-radius: 12px; background: var(--soft);}
+.role-card h3 {margin: .7rem 0 .2rem; font-size: 1.1rem;}
+.role-card p {margin: 0; opacity: .65; font-size: .9rem;}
+
+/* metrics and bordered cards */
+div[data-testid="stMetric"] {border: 1px solid var(--line); border-radius: 12px; padding: .85rem 1rem;}
+div[data-testid="stMetricLabel"] {opacity: .7;}
+div[data-testid="stVerticalBlockBorderWrapper"] {border-radius: 12px;}
+
+/* buttons: one accent colour, even if config.toml is missing */
+div.stButton > button, div[data-testid="stFormSubmitButton"] > button,
+div.stDownloadButton > button {border-radius: 10px; font-weight: 500;}
+button[data-testid^="stBaseButton-primary"] {background-color: var(--accent); border-color: var(--accent); color: #fff;}
+button[data-testid^="stBaseButton-primary"]:hover {filter: brightness(.92); border-color: var(--accent);}
+
+/* sidebar */
+section[data-testid="stSidebar"] {border-right: 1px solid var(--line);}
+
+/* small status chips */
+.chip {display: inline-block; padding: .08rem .6rem; border-radius: 999px; font-size: .74rem; font-weight: 600;}
+.chip.red {background: #fee2e2; color: #991b1b;}
+.chip.orange {background: #ffedd5; color: #9a3412;}
+.chip.green {background: #dcfce7; color: #166534;}
+.card-title {font-weight: 600; font-size: 1.05rem; margin: 0 0 .15rem;}
+.card-meta {opacity: .65; font-size: .86rem; margin: 0;}
+
+@media (max-width: 640px) {
+  .page-head h1 {font-size: 1.5rem;}
+  .block-container {padding-left: 1rem; padding-right: 1rem; padding-top: 1.5rem;}
+}
 </style>
-"""
+""".replace("__ACCENT__", ACCENT)
 
 
-def hero(subtitle):
-    st.markdown(f'<div class="hero"><h1>🎓 EduSync AI</h1><p>{subtitle}</p></div>',
-                unsafe_allow_html=True)
+def hero(title, subtitle=""):
+    brand = '<div class="brand">EduSync AI</div>' if title != "EduSync AI" else ""
+    sub = f"<p>{subtitle}</p>" if subtitle else ""
+    st.markdown(f'<div class="page-head">{brand}<h1>{title}</h1>{sub}</div>', unsafe_allow_html=True)
+
+
+def page_header(title):
+    hero(title)
+    message = st.session_state.pop("flash", None)
+    if message:
+        st.success(message)
 
 
 # ----------------------------------------------------------------------------
@@ -1005,7 +1050,7 @@ def add_notice_page():
                     " AND due_date=?", (confirmed["course"], confirmed["task"],
                                         confirmed["due_date"].isoformat()))
         if not dup.empty:
-            st.error("This notice is already saved. If it changed, use 🔁 Revised Notice instead.")
+            st.error("This notice is already saved. If it changed, use Revised notice instead.")
         else:
             insert_notice(confirmed, draft["text"])
             st.session_state.pop("add_draft", None)
@@ -1107,9 +1152,9 @@ def revise_page():
 def color_rows(row):
     days = row["Days left"]
     if days < 0:
-        style = "background-color: #fee2e2; color: #7f1d1d"
+        style = "background-color: #fef2f2; color: #991b1b"
     elif days <= SOON_DAYS:
-        style = "background-color: #ffedd5; color: #7c2d12"
+        style = "background-color: #fff7ed; color: #9a3412"
     else:
         style = ""
     return [style] * len(row)
@@ -1118,7 +1163,7 @@ def color_rows(row):
 def deadlines_page(role):
     df = load_notices()
     if df.empty:
-        st.info("No confirmed notices yet." + (" Use ➕ Add Notice to add one." if role == "teacher" else ""))
+        st.info("No confirmed notices yet." + (" Use Add notice to add one." if role == "teacher" else ""))
         return
     clashes = find_clashes(df)
     a, b, c = st.columns(3)
@@ -1176,17 +1221,25 @@ def summarize_notice(n, raw_text):
     return out.strip() if out else rule_summary(n)
 
 
+CHIP_COLOR = {"Overdue": "red", "Due soon": "orange", "Upcoming": "green"}
+
+
 def notices_page(role):
     df = load_notices()
     if df.empty:
         st.info("No confirmed notices yet.")
         return
     df = df.assign(past=df["days_left"] < 0).sort_values(["past", "days_left"])
-    st.caption("Open a notice to read the details. ✨ turns a long notice into 2 to 3 plain sentences.")
     for r in df.itertuples():
-        with st.expander(f"{priority_label(r.days_left)} · {r.course} – {r.task} · due {fmt(r.due)}"):
-            st.markdown(f"**Type:** {r.type}  \n**Due:** {fmt(r.due)} ({days_text(r.days_left)})  \n"
-                        f"**Room:** {r.room or '—'}  \n**Instructions:** {r.instructions or '—'}")
+        name = priority_name(r.days_left)
+        with st.container(border=True):
+            left, right = st.columns([3, 2])
+            left.markdown(f'<p class="card-meta">{escape(r.course)} · {escape(r.type)}</p>'
+                          f'<p class="card-title">{escape(r.task)}</p>', unsafe_allow_html=True)
+            right.markdown(f'<div><span class="chip {CHIP_COLOR[name]}">{name}</span></div>'
+                           f'<div class="card-meta" style="margin-top:.4rem">{fmt(r.due)} · {days_text(r.days_left)}'
+                           + (f" · {escape(r.room)}" if r.room else "") + "</div>",
+                           unsafe_allow_html=True)
             if r.summary:
                 st.info(f"**In short:** {r.summary}")
             elif st.button("✨ Summarize in plain English", key=f"sum_{r.id}"):
@@ -1201,8 +1254,10 @@ def notices_page(role):
                 h = hist.iloc[0]
                 text = h["summary"] or describe_changes(json.loads(h["changes"]))
                 st.warning(f"🔁 **Revised (version {h['version']}, {h['changed_at']}):** {text}")
-            if st.checkbox("Show the original notice text", key=f"raw_{r.id}"):
-                st.text(r.raw_text or "")
+            with st.expander("Instructions and original notice"):
+                st.markdown(f"**Instructions:** {r.instructions or '—'}")
+                if r.raw_text:
+                    st.text(r.raw_text)
 
 
 # ----------------------------------------------------------------------------
@@ -1369,22 +1424,13 @@ def dashboard(role, student_id=None):
                      hide_index=True, width="stretch")
     if role == "parent":
         st.caption("Parent view is read-only.")
-    st.write("Use the menu on the left to open a section.")
+    st.caption("Use the menu on the left to open a section.")
 
 
 # ----------------------------------------------------------------------------
 # Sign-in, role views and main router
 # ----------------------------------------------------------------------------
 ROLES = ["Teacher", "Student", "Parent"]
-OLD_SECTIONS = ["📝 Online Quiz", "🗓️ Attendance Report", "📊 Result", "📚 Course Material",
-                "🗒️ Weekly Plan", "📖 Books"]
-NOTICE_SECTIONS = ["⏰ Deadlines", "📢 Notices", "🤖 Ask Assistant"]
-MENUS = {
-    "teacher": ["🏠 Dashboard", "➕ Add Notice", "🔁 Revised Notice"] + NOTICE_SECTIONS + OLD_SECTIONS,
-    "student": ["🏠 Dashboard"] + NOTICE_SECTIONS + OLD_SECTIONS,
-    "parent": ["🏠 Dashboard"] + NOTICE_SECTIONS,
-}
-TEACHER_ONLY = {"➕ Add Notice", "🔁 Revised Notice"}
 
 
 def student_name():
@@ -1429,7 +1475,7 @@ def login_form(role):
 
 
 def landing():
-    hero("Smart learning portal for teachers, students and parents")
+    hero("EduSync AI", "Smart learning portal for teachers, students and parents")
     st.markdown("### Choose your dashboard")
     cards = [("teacher", "👩‍🏫", "Teacher", "Confirm notices, run quizzes, take attendance."),
              ("student", "🎒", "Student", "See deadlines, ask the assistant, take quizzes."),
@@ -1446,6 +1492,42 @@ def landing():
         login_form(choice)
 
 
+def build_navigation(role, student_id):
+    """Sidebar navigation in groups. Each role only gets the pages it may use."""
+    teacher = role == "teacher"
+
+    def page(key, title, icon, body, default=False):
+        def view():
+            page_header(title)
+            body()
+        view.__name__ = view.__qualname__ = "page_" + key.replace("-", "_")
+        return st.Page(view, title=title, icon=icon, url_path=key, default=default)
+
+    sections = {"Overview": [page("dashboard", "Dashboard", ":material/dashboard:",
+                                  lambda: dashboard(role, student_id), default=True)]}
+    notices = []
+    if teacher:
+        notices += [page("add-notice", "Add notice", ":material/add_circle:", add_notice_page),
+                    page("revised-notice", "Revised notice", ":material/edit_note:", revise_page)]
+    notices += [page("deadlines", "Deadlines", ":material/schedule:", lambda: deadlines_page(role)),
+                page("notices", "Notices", ":material/campaign:", lambda: notices_page(role)),
+                page("assistant", "Ask assistant", ":material/smart_toy:", assistant_page)]
+    sections["Notices"] = notices
+    if role != "parent":
+        sections["Classroom"] = [
+            page("quiz", "Online quiz", ":material/quiz:",
+                 quiz_teacher if teacher else (lambda: quiz_student(student_id))),
+            page("attendance", "Attendance report", ":material/fact_check:",
+                 attendance_teacher if teacher else (lambda: attendance_student(student_id))),
+            page("results", "Results", ":material/bar_chart:", lambda: results_page(role, student_id)),
+            page("materials", "Course material", ":material/folder_open:",
+                 lambda: files_page("material", "Course Material", role)),
+            page("weekly-plan", "Weekly plan", ":material/calendar_month:", lambda: plan_page(role)),
+            page("books", "Books", ":material/menu_book:", lambda: files_page("book", "Books", role)),
+        ]
+    return st.navigation(sections)
+
+
 def main():
     init_db()
     st.markdown(CSS, unsafe_allow_html=True)
@@ -1456,23 +1538,20 @@ def main():
     authed = st.session_state.setdefault("authed", {})
 
     with st.sidebar:
-        st.markdown("## 🎓 EduSync AI")
         picked = st.selectbox("View as", ROLES, index=ROLES.index(view.title()))
         if picked.lower() != view:
             st.session_state["view"] = picked.lower()
             st.rerun()
-        page = None
         if view in authed:
             st.caption(f"Signed in as **{authed[view]}**")
-            page = st.radio("Menu", MENUS[view], label_visibility="collapsed", key=f"menu_{view}")
         st.caption("🤖 AI: on (Claude)" if ai_ready() else "🤖 AI: off (built-in rules)")
         if st.button("Sign out", width="stretch"):
             for k in ("authed", "view", "choice", "add_draft", "rev_draft", "revision_result", "qa"):
                 st.session_state.pop(k, None)
             st.rerun()
 
-    if page is None:
-        hero(f"{view.title()} sign-in")
+    if view not in authed:
+        hero(f"{view.title()} sign-in", "Sign in to continue")
         login_form(view)
         return
 
@@ -1481,30 +1560,7 @@ def main():
         run("INSERT OR IGNORE INTO students (name) VALUES (?)", (authed["student"],))
         student_id = int(query("SELECT id FROM students WHERE name = ?",
                                (authed["student"],)).iloc[0]["id"])
-    if page in TEACHER_ONLY and view != "teacher":
-        st.stop()
-
-    hero(page)
-    message = st.session_state.pop("flash", None)
-    if message:
-        st.success(message)
-
-    is_teacher = view == "teacher"
-    pages = {
-        "🏠 Dashboard": lambda: dashboard(view, student_id),
-        "➕ Add Notice": add_notice_page,
-        "🔁 Revised Notice": revise_page,
-        "⏰ Deadlines": lambda: deadlines_page(view),
-        "📢 Notices": lambda: notices_page(view),
-        "🤖 Ask Assistant": assistant_page,
-        "📝 Online Quiz": quiz_teacher if is_teacher else (lambda: quiz_student(student_id)),
-        "🗓️ Attendance Report": attendance_teacher if is_teacher else (lambda: attendance_student(student_id)),
-        "📊 Result": lambda: results_page(view, student_id),
-        "📚 Course Material": lambda: files_page("material", "Course Material", view),
-        "🗒️ Weekly Plan": lambda: plan_page(view),
-        "📖 Books": lambda: files_page("book", "Books", view),
-    }
-    pages[page]()
+    build_navigation(view, student_id).run()
 
 
 main()
